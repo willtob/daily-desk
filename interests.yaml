@@ -50,9 +50,11 @@ areas:
   - name: ai_open_source
     # Weight below 1.0 not because I stopped caring but because this is the one
     # area I left completely blank on the form while it took 32 of ~110 digest
-    # slots over ten days. Much of what it was actually winning — coding agents,
-    # eval tooling — now has its own area in `agentic_tooling`, so leaving this
-    # at 1.0 would keep it absorbing that content by sheer feed volume.
+    # slots over ten days, by sheer feed volume.
+    #
+    # 2026-10-27: `agentic_tooling` is gone (replaced by `spain_startups`), and
+    # with it the eval and benchmark coverage it pulled in. The avoid below is
+    # what stops that content simply winning here instead.
     weight: 0.9
     description: >
       Updates from the AI world, with a strong pull toward open source and open
@@ -66,32 +68,11 @@ areas:
       - "running open models locally: inference tooling, quantization, self-hosting"
       - "major AI lab announces a new frontier model or capability"
       - "open source AI ecosystem, datasets, and fine-tuning tools"
-
-  - name: agentic_tooling
-    # New. The layer I actually work in every day, and the strongest single ask
-    # in Part 3 of the form ("more things that teach me about ai engineering").
-    # Until now this had to score as `ai_open_source` or lose.
-    weight: 1.15
-    description: >
-      The applied layer above the models: agent frameworks and orchestration,
-      evals and observability, prompt and context engineering, and coding agents
-      as a way of working. I want the practitioner's account — how someone
-      actually structures a project, what broke, what they'd do differently —
-      more than I want a framework's launch announcement.
-    references:
-      - "agent framework, orchestration, or LangGraph tooling and how to use it"
-      - "evaluating and testing LLM applications: evals, benchmarks, observability"
-      - "prompt engineering and context engineering techniques that changed a result"
-      - "getting more out of a coding agent like Claude Code"
-      - "AI engineering as a discipline: what to learn and how to get good at it"
-      - "project ideas for building something real with LLMs"
-      # First-person practitioner register. Several of the headlines I wrote on
-      # the form are blog posts, not news ("This is how I do my claude
-      # projects"), and register measurably shifts embedding similarity. Because
-      # an area scores as the *max* over its references, adding voice variants
-      # alongside the category phrasings above costs nothing and can only help.
-      - "how I structure my AI coding projects, and the workflow that finally stuck"
-      - "what I learned building an agent that actually works in production"
+    avoid:
+      # No benchmarks, asked for outright. Phrased as an article *about* a
+      # benchmark or leaderboard, not as a release that happens to quote one —
+      # nearly every model release cites scores, and those are still wanted.
+      - "new AI benchmark and leaderboard results: which model scored highest"
 
   - name: ai_consciousness
     weight: 1.1
@@ -139,13 +120,16 @@ areas:
     references:
       - "how a neural network architecture works and why its design matters"
       - "what comes after transformers: world models, state space models, new architectures"
-      - "comparing architecture variants and what the ablations actually showed"
       - "convolutional neural network deployed in a real world production system"
       - "U-Net or segmentation model used in medical imaging and diagnosis"
       - "computer vision model deployed for detection and monitoring in public spaces"
       - "LSTM or recurrent network used for practical forecasting or time series"
       - "GAN used to generate, restore, or upscale real images in industry"
       - "older neural network architecture still outperforming transformers on a task"
+    avoid:
+      # Same benchmark avoid as `ai_open_source`, so a leaderboard post cannot
+      # route around one area's avoid by winning on this one instead.
+      - "new AI benchmark and leaderboard results: which model scored highest"
 
   - name: edge_inference
     # New, and narrower than the form's suggestion. Two of the three headlines
@@ -160,13 +144,18 @@ areas:
       and distilled models, NPUs and accelerators, microcontroller ML, and
       inference that happens on the phone or the board instead of in a
       datacentre. This is literally what this project is, so the build details
-      matter more than the benchmark table.
+      are the point.
     references:
       - "running an AI model locally on a microcontroller, phone, or single board computer"
       - "small efficient model running on embedded or edge hardware"
       - "quantization, distillation, or pruning to fit a model on constrained hardware"
       - "NPU, AI accelerator, or edge inference chip announcement"
       - "on-device inference instead of sending data to the cloud"
+    avoid:
+      # Where the benchmark posts that survive the other two avoids land on a
+      # live corpus ("six inference engines benchmarked on one GPU"). Far below
+      # the page, but inside the band the wildcard is drawn from.
+      - "new AI benchmark and leaderboard results: which model scored highest"
 
   - name: embedded_wearables
     # Weight DOWN, 1.1 -> 0.8, and this is the one weight here set against what
@@ -199,14 +188,17 @@ areas:
       - "Raspberry Pi or dev board project with build details"
       - "building your own fitness tracker or smartwatch from scratch"
       - "hardware hacking, reverse engineering, and getting into a device"
-      # Same first-person register argument as in `agentic_tooling`. "I have
+      # First-person register: phrasing as a blog post rather than news
+      # measurably shifts similarity, and an area scores as the max over its
+      # references, so voice variants cost nothing. "I have
       # built an amazing project that nobody has built before" is a person
       # posting their build, and reads nothing like a parts announcement.
       - "I built this thing nobody has built before — here is how it works"
       - "a personal project that made my own day-to-day life better"
       # "Optimization of my program" on the form is ambiguous between firmware
-      # and software; covered here on the embedded reading and again in
-      # `agentic_tooling` on the other. Flagged in docs/interests-reasoning.md.
+      # and software; covered here on the embedded reading. The software reading
+      # lived in `agentic_tooling`, which is gone. Flagged in
+      # docs/interests-reasoning.md.
       - "squeezing more speed or battery life out of my own firmware"
 
   - name: tech_careers
@@ -275,8 +267,7 @@ areas:
       hardware: the product, who it is for, how it works, and why investors are
       backing it. A funding round is interesting as a way into a specific
       company, not as a number. Accelerators and the companies coming out of
-      them, and the strategy behind a pivot or an acquisition. Barcelona's
-      startup ecosystem is the part I can actually walk into. Announcements
+      them, and the strategy behind a pivot or an acquisition. Announcements
       about the biggest name-brand companies are not what I am here for.
     references:
       - "startup raises a funding round for AI or hardware"
@@ -285,13 +276,9 @@ areas:
       - "founder explains the problem their startup solves and how they found their first customers"
       - "startup strategy, pivot, or acquisition"
       - "Y Combinator batch, accelerator demo day, and the startups coming out of it"
-      - "Barcelona startup ecosystem and the 22@ innovation district"
-      # Same cross-language reasoning as in `spain` below: the Barcelona startup
-      # story is as likely to break in Spanish as in English.
-      - "ecosistema emprendedor y startups en Barcelona"
-      # Added with the four European feeds: the funding wires phrase a round as
-      # a company event, and the ecosystem coverage phrases it as a place event
-      # ("Barcelona-based X raises"). Both registers now have a reference.
+      # Barcelona and Spain moved out to `spain_startups` on 2026-10-27, so the
+      # two areas are not splitting the same articles between them. This one is
+      # the rest of the world's startups; that one is the scene I can walk into.
       - "European startup raises a seed or Series A round"
       - "accelerator, incubator, or startup hub in a European city"
     avoid:
@@ -304,6 +291,75 @@ areas:
       stage. Then the round or news and why it matters. If the piece covers
       several startups, give each one a short line saying what it does. If the
       text does not say what the company does, say so rather than guessing.
+
+  # NEW AREA, 2026-10-27, taking the slot `agentic_tooling` held. That area was
+  # carrying eval and benchmark coverage that was not wanted, and the thing that
+  # was wanted instead is this: a working map of the Barcelona startup scene,
+  # read as a list of places I might actually work.
+  #
+  # So the target is small companies — pre-seed to Series A, a team I could
+  # email the founder of — and the summary_focus asks for exactly the details
+  # that make that possible: who founded it, how big it is, whether it is
+  # hiring. Scaleups (Glovo, Factorial, Travelperk) still count as background on
+  # where the scene is heading, but none of the references aim at them.
+  #
+  # Barcelona phrasing was taken *out* of `startup_vc` and `spain` when this was
+  # added. Areas compete on max score, so leaving it in three places would have
+  # split the same articles three ways and handed most of them to whichever
+  # area happened to weigh more.
+  #
+  # Mostly Spanish-language supply (El Referente and El Español's Disruptores
+  # under `spain_startups` in feeds.yaml), plus whatever Sifted, Tech.eu and
+  # EU-Startups run on Spain. Hence the Spanish and Catalan references, for the
+  # same cross-language reason as in `spain` and `barcelona_dates`.
+  #
+  # WEIGHT AND FLOOR, measured on the 2026-10-27 corpus. At 1.2, and before the
+  # avoid below, this area won 70-odd articles, most of them Barcelona city
+  # news, plus a Copenhagen pre-seed round off `startup_vc`. At 1.1 with the
+  # avoid it keeps the genuine startup stories on top (best 0.57) and hands the
+  # rest back. But 0.57 never clears a page whose tenth slot is 0.69, so the
+  # weight decides what this area owns and the floor of 2 decides that it is
+  # seen. The floor has no score bar; it is safe because El Referente alone puts
+  # around eight real startup stories into every run.
+  - name: spain_startups
+    weight: 1.1
+    min_per_digest: 2
+    max_per_digest: 3
+    description: >
+      The startup scene in Barcelona, and in Spain more widely, read as a map
+      of where I could work. Young, small companies — what each one builds, who
+      founded it, how big the team is, who is backing it, and whether it is
+      hiring — so that I know a company well enough to write to its founders.
+      And the ecosystem around them: the accelerators, local investors, hubs
+      like 22@ and Pier01, and who is growing, pivoting or shutting down.
+    references:
+      - "Barcelona-based startup raises a pre-seed or seed round to build its product"
+      - "the founders of a young Barcelona startup explain what they are building and why"
+      - "Spanish startup with a small team launches its first product"
+      - "Barcelona startup is hiring and growing its team"
+      - "the Spanish startups chosen for an accelerator's new cohort"
+      - "startup hubs, accelerators and early-stage investors in Barcelona's tech scene"
+      - "Spanish startup shuts down, pivots, or is acquired"
+      - "startup barcelonesa cierra una ronda de financiación"
+      - "los fundadores de una startup española explican su producto"
+      - "startup española amplía su equipo y busca talento"
+      - "aceleradora presenta las startups seleccionadas en su nueva convocatoria"
+      - "startups tecnológicas y emprendedores del ecosistema de Barcelona"
+      - "startup catalana tanca una ronda de finançament"
+    avoid:
+      # The place name is the strongest thing in every reference above, so the
+      # first draft of this area won plain city news — riots, council grants,
+      # housing — straight off `spain`, at up to 0.60. These two are that city
+      # news, phrased the way the Barcelona dailies print it.
+      - "Barcelona city council announces aid and measures for residents"
+      - "el Ayuntamiento de Barcelona y los sucesos en la ciudad"
+    summary_focus: >
+      Explain the company before the news: what it makes or sells, who uses it,
+      and where it is based. Name the founders, and give the team size, stage,
+      investors and any hiring that the text mentions. If the piece covers
+      several startups, give each one a short line saying what it does and
+      where it is. Leave out anything the text does not say rather than
+      guessing.
 
   # NEW AREA. Everything else in this file is either work-adjacent or where I
   # live; nothing was pointed at the world in general, so a digest could lead
@@ -433,13 +489,14 @@ areas:
     description: >
       What's happening where I also live, in Barcelona, tech or not. Major
       consequential events first — floods, heat waves, strikes, elections —
-      then Barcelona city news and the Spanish tech and startup scene. I live in
+      then Barcelona city news. I live in
       Gràcia and commute to Sant Cugat, so news about those two places and the
       lines between them counts as local, not regional.
     references:
       - "Barcelona local news and city government"
       - "major events in Spain: elections, strikes, wildfires, floods, heat waves"
-      - "Spanish tech and startup scene in Barcelona and Madrid"
+      # The startup scene used to be a reference here; it has its own area now
+      # in `spain_startups`, which is where those articles should win.
       - "travel disruption or transit strike affecting Spain"
       # Gràcia and Sant Cugat by name, in both languages. Neighbourhood-level
       # detail is where the embedding is weakest — a story about Gràcia rarely
@@ -529,11 +586,11 @@ areas:
     description: >
       Primary research rather than coverage of research: papers and preprints on
       the things in this profile — machine learning architectures and
-      interpretability, agents and evaluation, embedded and on-device systems.
+      interpretability, embedded and on-device systems.
       The paper itself, or a careful walkthrough of one, in preference to a news
       article about it.
     references:
       - "arXiv preprint or research paper on machine learning"
-      - "new research paper on model architectures, training, or evaluation"
+      - "new research paper on model architectures or training"
       - "paper walkthrough explaining a result and its method in detail"
       - "academic research on embedded systems, sensors, or on-device computing"

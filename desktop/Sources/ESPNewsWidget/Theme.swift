@@ -150,13 +150,16 @@ struct AreaStyle {
     /// In `interests.yaml` order, so a diff of one lines up against the other.
     private static let table: [String: AreaStyle] = [
         "ai_open_source":      AreaStyle(label: "OPEN SRC", tint: Color(hex: 0xFEE182)),
-        "agentic_tooling":     AreaStyle(label: "AGENTS",   tint: Color(hex: 0xB6D7A8)),
         "ai_consciousness":    AreaStyle(label: "INTERP",   tint: Color(hex: 0xF6B759)),
         "model_architectures": AreaStyle(label: "ARCH",     tint: Color(hex: 0x9AD7FC)),
         "edge_inference":      AreaStyle(label: "EDGE ML",  tint: Color(hex: 0x8CC8B4)),
         "embedded_wearables":  AreaStyle(label: "EMBEDDED", tint: Color(hex: 0xF6AA4B)),
         "tech_careers":        AreaStyle(label: "CAREERS",  tint: Color(hex: 0x76ACDE)),
         "startup_vc":          AreaStyle(label: "STARTUP",  tint: Color(hex: 0xFDD271)),
+        // The green that AGENTS wore, inherited along with its place in the
+        // profile. It is the only green on the deck, which keeps the Barcelona
+        // startup cards apart from the amber STARTUP ones beside them.
+        "spain_startups":      AreaStyle(label: "BCN TECH", tint: Color(hex: 0xB6D7A8)),
         // Derived rather than sampled, like the four tints below the amber and
         // coral ramps: the wallpaper has no neutral light enough to carry the
         // ink. This is the amber ramp desaturated most of the way to sand,

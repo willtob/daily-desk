@@ -55,7 +55,7 @@ file's docstring for why they're split.
 ## Feeds
 58 feeds are configured in [feeds.yaml](../feeds.yaml), grouped into 12 themes:
 `embedded_wearables`, `big_tech`, `careers`, `world_politics`, `startup_vc`,
-`ai`, `agentic`, `ai_research`, `ml_applied`, `florida`, `barcelona_dates`,
+`ai`, `spain_startups`, `ai_research`, `ml_applied`, `florida`, `barcelona_dates`,
 `spain`. Edit freely.
 
 `barcelona_dates` is the what's-on half of Barcelona, separate from `spain`'s

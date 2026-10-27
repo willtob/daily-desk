@@ -139,20 +139,29 @@ themes:
     # blog that won nothing in 11 digests, in the one area already over-supplied
     # relative to how much the profile asks for it.
 
-  # The applied layer above the models — agents, evals, prompt and context
-  # engineering, coding agents. New theme, for the new `agentic_tooling` area,
-  # which until now had to borrow Simon Willison and Hacker News from elsewhere.
-  agentic:
-    # The AI-engineering beat specifically, which is what Part 3 of the interest
-    # form asked for by name.
-    - name: Latent Space
-      url: https://www.latent.space/feed
-    # People posting how they actually run their Claude projects — the
-    # first-person practitioner register the profile is tuned for, and the only
-    # feed here that will ever carry "this is how I do my claude projects".
-    # Busy: ~23 of 25 entries inside the lookback window.
-    - name: r/ClaudeAI
-      url: https://www.reddit.com/r/ClaudeAI/.rss
+  # The Barcelona and Spanish startup scene, for the `spain_startups` area.
+  # Replaced the `agentic` theme on 2026-10-27 along with the area it fed.
+  #
+  # Removed with it: Latent Space (https://www.latent.space/feed) and r/ClaudeAI
+  # (https://www.reddit.com/r/ClaudeAI/.rss). Both were there only for
+  # `agentic_tooling`, and Latent Space in particular is where most of the
+  # eval and benchmark coverage was coming from.
+  #
+  # Checked and left out: EU-Startups' and Tech.eu's Barcelona/Spain tag feeds
+  # (their parent feeds are already under `startup_vc`, so they only add
+  # duplicates), Cinco Días and elEconomista (403), Startupxplore (a dead
+  # content-marketing blog), Expansión Emprendedores (newest entry years old).
+  spain_startups:
+    # Spain's daily startup beat: rounds, accelerator cohorts, new companies.
+    # Spanish-language and small — 10 entries, ~8 inside the lookback.
+    - name: El Referente
+      url: https://elreferente.es/feed/
+    # El Español's startup and innovation desk. Busier and broader — it mixes
+    # in big-tech and corporate innovation stories, which mostly lose to other
+    # areas or fall under the cutoff, but it covers Spanish founders that the
+    # European feeds never reach.
+    - name: El Espanol Disruptores
+      url: https://www.elespanol.com/rss/invertia/disruptores/
 
   # Interpretability, model welfare, and lab research announcements.
   ai_research:
@@ -179,8 +188,10 @@ themes:
     # arXiv feed here was between 78h and 154h old when last checked. That is
     # inherent to asking a quiet corner of arXiv a specific question, and it is
     # the right trade against the cs.AI firehose noted above.
-    - name: arXiv Agents
-      url: "http://export.arxiv.org/api/query?search_query=all:%22LLM+agents%22+OR+all:%22agent+evaluation%22&sortBy=submittedDate&sortOrder=descending&max_results=25"
+    #
+    # Removed 2026-10-27: arXiv Agents (all:"LLM agents" OR all:"agent
+    # evaluation"). It served `agentic_tooling`, which is gone, and an agent
+    # evaluation query is a benchmark-paper query by another name.
     - name: arXiv Architectures
       url: "http://export.arxiv.org/api/query?search_query=all:%22state+space+model%22+OR+all:%22world+model%22&sortBy=submittedDate&sortOrder=descending&max_results=25"
     - name: arXiv EdgeML
