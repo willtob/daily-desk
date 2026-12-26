@@ -1,11 +1,9 @@
 //
-//  RootView.swift — header, deck, nav, and the story that opens over them.
+//  RootView.swift — the glass shell, the header, and the story that opens.
 //
-//  Three bands and an overlay. The header and the nav bar are fixed so the
-//  controls never move; everything that animates happens in the deck between
-//  them. That split is deliberate — an earlier sketch put the next button on
-//  the card itself, which meant the button flew away and came back every time
-//  you pressed it, and paging through six stories became a game of chase.
+//  The shell is frosted glass over the wallpaper. On it sit the header and
+//  either the news (NewsView) or the learning tab. An opened story replaces
+//  both until it is closed.
 //
 
 import AppKit
@@ -19,7 +17,12 @@ enum Tab: String, CaseIterable {
     case news
     case learn
 
-    var title: String { rawValue.uppercased() }
+    var title: String {
+        switch self {
+        case .news:  return "News"
+        case .learn: return "Learn"
+        }
+    }
 }
 
 struct RootView: View {
@@ -33,63 +36,61 @@ struct RootView: View {
 
     @State private var tab: Tab = .news
 
-    /// Monotonic deck position — see DeckView. Not an index into `articles`.
+    /// Monotonic story position — see NewsView. Not an index into `articles`.
     @State private var position = 0
-    /// Which story is open over the deck, if any.
+    /// Which story is open over the news, if any.
     @State private var openIndex: Int?
 
-    /// Where the top card is, so a story can grow out of it. Zero until the
-    /// deck has laid out — see CardFrameKey.
+    /// Where the lead story is, so an opened story can grow out of it. Zero
+    /// until the news has laid out — see CardFrameKey.
     @State private var cardRect: CGRect = .zero
     /// Whether the open story has finished growing to fill the panel.
     @State private var expanded = false
-    /// Cursor presence, for the idle fade.
-    @State private var hovering = false
+
+    /// The coordinate space the lead story's frame is reported in. Named and
+    /// not `.local`, because NewsView measures it and this view reads it.
+    static let space = "widget"
 
     /// Opening is the moment worth dwelling on; leaving is not. Both are
-    /// damped close to critical — the deck flip gets a bounce because a card
-    /// landing should, but a whole screen that overshoots reads as a glitch.
+    /// damped close to critical, because a whole screen that overshoots reads
+    /// as a glitch.
     private static let expandAnim   = Animation.spring(response: 0.40, dampingFraction: 0.86)
     private static let collapseAnim = Animation.spring(response: 0.28, dampingFraction: 0.92)
 
-    /// How far the panel fades when the pointer is elsewhere. Enough to sink
-    /// into the wallpaper, not so far that the headline stops being readable —
-    /// the whole point is to be glanceable without being asked.
-    private static let idleOpacity = 0.55
+    /// Paging is a short cross-fade from one story to the next.
+    private static let pageAnim = Animation.easeOut(duration: 0.18)
 
     var body: some View {
         GeometryReader { geo in
             ZStack {
-                Theme.bg
+                // The glass: the wallpaper blurred, then tinted so text reads.
+                GlassBackground()
+                Theme.bg.opacity(Theme.glassTint)
 
                 VStack(spacing: 0) {
                     header
                     if tab == .news {
-                        deck
-                        nav
+                        news
                     } else {
                         LearnView(store: learn, audio: audio)
                     }
                 }
+                // An open story has no background of its own, so what is under
+                // it fades out as the story grows and back in as it closes.
+                .opacity(expanded ? 0 : 1)
 
                 if tab == .news, let openIndex, openIndex < store.articles.count {
                     story(at: openIndex, panel: geo.size)
                 }
             }
-            .coordinateSpace(name: DeckView.space)
+            .coordinateSpace(name: Self.space)
             .onPreferenceChange(CardFrameKey.self) { cardRect = $0 }
         }
-        // Sink into the wallpaper when nobody is looking. Only on the desktop:
-        // floating placement is an explicit "show me this now", and fading
-        // something the user just asked to see would be perverse.
-        .opacity(dimmed ? Self.idleOpacity : 1)
-        .animation(.easeOut(duration: 0.25), value: dimmed)
-        .onHover { hovering = $0 }
         // The window itself is transparent; this is the widget's real edge.
         .clipShape(RoundedRectangle(cornerRadius: Theme.shellRadius, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: Theme.shellRadius, style: .continuous)
-                .stroke(Color.white.opacity(0.07), lineWidth: 1)
+                .strokeBorder(Color.white.opacity(0.18), lineWidth: 0.5)
         )
         // The fifteen-minute countdown, as the panel's own edge. Over the
         // hairline rather than instead of it, so the unlit part of the run
@@ -115,7 +116,7 @@ struct RootView: View {
         .onChange(of: store.articles) {
             Task { await feedback.load(using: store.client) }
         }
-        // Two fingers sideways flips the deck, and walks stories when one is
+        // Two fingers sideways pages the news, and walks stories when one is
         // open — the same thing the arrow keys and the nav buttons do, so
         // there is one idea of what "next" means rather than three.
         .onAppear {
@@ -174,18 +175,11 @@ struct RootView: View {
         tab = next
     }
 
-    private var dimmed: Bool {
-        controller.placement == .desktop && !hovering && openIndex == nil
-    }
-
-    // MARK: - The story, grown out of its card
+    // MARK: - The story, grown out of the lead story
     //
-    // The card does not slide aside and the story does not arrive from an
-    // edge: the story *is* the card, opened out. It starts at the card's exact
-    // rect, in the card's own tint and corner radius, and grows to fill the
-    // panel. For the first frame the two are indistinguishable, which is what
-    // makes it read as opening the thing you touched rather than as arriving
-    // somewhere else.
+    // The story does not arrive from an edge. It starts at the lead story's
+    // exact rect and grows to fill the panel, fading in while the news under
+    // it fades out. That makes it read as opening the thing you clicked.
     //
     // The two frames are the whole trick, and the order matters. The inner one
     // lays the story out at the *panel's* size, so its text is wrapped for
@@ -200,8 +194,8 @@ struct RootView: View {
     @ViewBuilder
     private func story(at index: Int, panel: CGSize) -> some View {
         let full = CGRect(origin: .zero, size: panel)
-        // No card to grow from — an empty deck, or a story opened before the
-        // deck has laid out. Opening at full size is right; growing out of the
+        // Nothing to grow from: no stories, or a story opened before the news
+        // has laid out. Opening at full size is right; growing out of the
         // top-left corner would not be.
         let target = (expanded || cardRect == .zero) ? full : cardRect
 
@@ -218,11 +212,12 @@ struct RootView: View {
         .frame(width: target.width, height: target.height, alignment: .topLeading)
         .clipShape(
             RoundedRectangle(
-                cornerRadius: expanded ? Theme.shellRadius : Theme.cardRadius,
+                cornerRadius: expanded ? Theme.shellRadius : Theme.radius,
                 style: .continuous
             )
         )
         .position(x: target.midX, y: target.midY)
+        .opacity(expanded ? 1 : 0)
         .zIndex(2)
     }
 
@@ -235,25 +230,21 @@ struct RootView: View {
             Spacer(minLength: 4)
 
             if tab == .news {
-                Text(store.rebuilding ? store.statusText : (store.ageText ?? store.statusText))
-                    .font(.system(size: Theme.metaSize))
-                    .foregroundStyle(store.fetchFailed ? Theme.accent : Theme.dim)
-                    .lineLimit(1)
-
                 refreshButton
             } else {
                 // The streak is the learning tab's equivalent of freshness:
                 // the one number worth seeing without opening anything.
                 if let streak = learn.stats?.currentStreak, streak > 0 {
                     Text("\(streak) day\(streak == 1 ? "" : "s")")
-                        .font(.system(size: Theme.metaSize))
-                        .foregroundStyle(Theme.dim)
+                        .font(.system(size: Theme.captionSize))
+                        .foregroundStyle(Theme.textDim)
                         .lineLimit(1)
                 }
             }
         }
-        .padding(.horizontal, Theme.pad)
-        .frame(height: Theme.headerH)
+        .frame(height: 20)
+        .padding(.horizontal, Theme.shellPad)
+        .padding(.top, 15)
         .contentShape(Rectangle())
         // The header is the title bar. A borderless window has none, so this
         // strip is it: the one place a drag moves the panel rather than doing
@@ -263,44 +254,34 @@ struct RootView: View {
         .contextMenu { headerMenu }
     }
 
-    /// The wordmark, doing double duty. Active in accent, inactive in dim —
-    /// the same one-accent rule the rest of the panel follows, so the switcher
-    /// never competes with the content under it.
+    /// The two tab names are the switcher. The active one is white and
+    /// semibold, the other is dimmed and regular.
     private var tabSwitcher: some View {
-        HStack(spacing: 5) {
+        HStack(spacing: 12) {
             ForEach(Tab.allCases, id: \.self) { item in
                 Button { select(item) } label: {
                     Text(item.title)
-                        .font(.system(size: Theme.metaSize + 1, weight: .black))
-                        .tracking(2)
-                        .foregroundStyle(item == tab ? Theme.accent : Theme.dim.opacity(0.55))
+                        .font(.system(size: Theme.textSize,
+                                      weight: item == tab ? .semibold : .regular))
+                        .foregroundStyle(item == tab ? Theme.text : Theme.textDim)
                 }
                 .buttonStyle(.plain)
                 .help(item == .news ? "The digest (⌘1)" : "15-minute learning (⌘2)")
-
-                if item != Tab.allCases.last {
-                    Text("·")
-                        .font(.system(size: Theme.metaSize + 1, weight: .black))
-                        .foregroundStyle(Theme.dim.opacity(0.35))
-                }
             }
         }
     }
 
+    /// The digest's age, and the refresh button. There is no separate icon:
+    /// clicking the age re-runs the pipeline, and the text reads "refreshing…"
+    /// while it runs.
     private var refreshButton: some View {
         Button {
             Task { await store.rebuild() }
         } label: {
-            Image(systemName: "arrow.clockwise")
-                .font(.system(size: 10, weight: .bold))
-                .foregroundStyle(store.rebuilding ? Theme.accent : Theme.dim)
-                .rotationEffect(.degrees(store.rebuilding ? 360 : 0))
-                .animation(
-                    store.rebuilding
-                        ? .linear(duration: 1).repeatForever(autoreverses: false)
-                        : .default,
-                    value: store.rebuilding
-                )
+            Text(store.rebuilding ? store.statusText : (store.ageText ?? store.statusText))
+                .font(.system(size: Theme.captionSize))
+                .foregroundStyle(store.fetchFailed ? Theme.accent : Theme.textDim)
+                .lineLimit(1)
         }
         .buttonStyle(.plain)
         .disabled(store.rebuilding)
@@ -327,67 +308,22 @@ struct RootView: View {
         Button("Quit") { NSApplication.shared.terminate(nil) }
     }
 
-    // MARK: - Deck
+    // MARK: - News
 
     @ViewBuilder
-    private var deck: some View {
+    private var news: some View {
         if store.articles.isEmpty {
             emptyState
         } else {
-            DeckView(articles: store.articles,
+            NewsView(articles: store.articles,
                      position: position,
                      feedback: feedback,
-                     client: store.client) { index in
-                open(index)
-            }
-            .padding(.horizontal, Theme.pad)
-            .padding(.bottom, 2)
-            .animation(DeckView.step, value: position)
+                     onOpen: { index in open(index) },
+                     onStep: { delta in step(delta) })
         }
     }
 
-    // MARK: - Nav
-
-    private var nav: some View {
-        HStack(spacing: 8) {
-            navButton("chevron.left", filled: false) { step(-1) }
-
-            Spacer(minLength: 4)
-
-            Text(counter)
-                .font(.system(size: Theme.metaSize, weight: .medium, design: .monospaced))
-                .foregroundStyle(Theme.dim)
-                .contentTransition(.numericText())
-
-            Spacer(minLength: 4)
-
-            navButton("chevron.right", filled: true) { step(1) }
-        }
-        .padding(.horizontal, Theme.pad)
-        .frame(height: Theme.navH)
-        .opacity(store.articles.isEmpty ? 0.3 : 1)
-        .disabled(store.articles.isEmpty)
-    }
-
-    private func navButton(_ icon: String, filled: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: icon)
-                .font(.system(size: 10, weight: .heavy))
-                .foregroundStyle(filled ? Theme.bg : Theme.dim)
-                .frame(width: 24, height: 24)
-                .background(
-                    Circle().fill(filled ? Theme.accent : Theme.surface)
-                )
-        }
-        .buttonStyle(.plain)
-    }
-
-    private var counter: String {
-        guard !store.articles.isEmpty else { return "—" }
-        return "\(current + 1) / \(store.articles.count)"
-    }
-
-    /// The article the top card is showing.
+    /// The article the lead story is showing.
     private var current: Int {
         let n = store.articles.count
         guard n > 0 else { return 0 }
@@ -400,41 +336,41 @@ struct RootView: View {
         VStack(spacing: 6) {
             Image(systemName: store.fetchFailed ? "wifi.exclamationmark" : "newspaper")
                 .font(.system(size: 20))
-                .foregroundStyle(Theme.dim)
+                .foregroundStyle(Theme.textDim)
             Text(store.fetchFailed ? "Can't reach the backend" : "No stories yet")
-                .font(.system(size: Theme.bodySize, weight: .semibold))
-                .foregroundStyle(Theme.white)
+                .font(.system(size: Theme.textSize, weight: .semibold))
+                .foregroundStyle(Theme.text)
             // The cause is almost always one of two things: the server is not
             // running, or it is on a different port than this expects. Say
             // both rather than "error".
             Text(store.lastError ?? "Start it with `uv run esp-serve --port 8010`")
-                .font(.system(size: Theme.metaSize))
-                .foregroundStyle(Theme.dim)
+                .font(.system(size: Theme.captionSize))
+                .foregroundStyle(Theme.textDim)
                 .multilineTextAlignment(.center)
             Text(store.baseURL.absoluteString)
-                .font(.system(size: Theme.metaSize, design: .monospaced))
-                .foregroundStyle(Theme.dim.opacity(0.6))
+                .font(.system(size: Theme.captionSize, design: .monospaced))
+                .foregroundStyle(Theme.textDim)
                 .lineLimit(1)
             Button("Retry") { Task { await store.load() } }
                 .buttonStyle(.plain)
-                .font(.system(size: Theme.metaSize, weight: .bold))
+                .font(.system(size: Theme.captionSize, weight: .semibold))
                 .foregroundStyle(Theme.accent)
                 .padding(.top, 2)
         }
-        .padding(Theme.pad)
+        .padding(Theme.shellPad)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     // MARK: - Navigation
 
-    /// One card forward or back. Works the same whether a story is open or
-    /// not: with the deck showing it flips the card, with a story open it
-    /// walks to the next story and leaves the deck on the same one, so
+    /// Forward or back by `delta` stories. Works the same whether a story is
+    /// open or not: with the news showing it changes the lead story, with a
+    /// story open it walks to the next story and moves the news with it, so
     /// closing the story puts you where you actually are.
     private func step(_ delta: Int) {
         guard !store.articles.isEmpty else { return }
         audio.stop()
-        withAnimation(DeckView.step) {
+        withAnimation(Self.pageAnim) {
             position += delta
             if openIndex != nil { openIndex = current }
         }
@@ -444,7 +380,7 @@ struct RootView: View {
 
     private func open(_ index: Int) {
         guard openIndex == nil, !store.articles.isEmpty else { return }
-        // Placed on the card first, then grown, in two steps: SwiftUI has to
+        // Placed on the lead story first, then grown, in two steps: SwiftUI has to
         // render the collapsed state once for there to be anything to animate
         // from. Setting both in the same pass just appears at full size.
         expanded = false
@@ -456,7 +392,7 @@ struct RootView: View {
 
     private func close() {
         // Leaving a story stops its narration — otherwise audio keeps playing
-        // over a deck you are already flipping through.
+        // over news you are already paging through.
         audio.stop()
         withAnimation(Self.collapseAnim) { expanded = false }
 

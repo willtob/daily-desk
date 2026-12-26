@@ -2,8 +2,8 @@
 //  main.swift — the window the widget lives in.
 //
 //  The desktop counterpart to the ESP32 display: same digest, same backend,
-//  same scores, but a 288x300 card deck on the wallpaper instead of a 172x640
-//  panel on the desk.
+//  same scores, but a 344x354 glass widget on the wallpaper instead of a
+//  172x640 panel on the desk.
 //
 //  Three decisions worth knowing about:
 //
@@ -97,14 +97,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let learn = LearnStore(baseURL: resolveBaseURL())
     private let controller = PanelController()
 
-    // One card plus its stack, and nothing else. The list this replaced
-    // needed 700 px to be worth reading; a deck needs the height of the card
-    // on top, which is what makes it small enough to leave on the desktop.
-    private static let defaultSize = NSSize(width: 288, height: 300)
-    private static let minSize     = NSSize(width: 252, height: 250)
-    // Bumped when the deck replaced the list: the saved frame from the tall
-    // list panel would otherwise restore a 700 px window around a 300 px UI.
-    private static let autosave    = "ESPNewsDeck"
+    // The size of a large stock widget: two small ones wide with the gap
+    // between them, so it lines up with Weather and Calendar on the desktop.
+    private static let defaultSize = NSSize(width: 344, height: 354)
+    private static let minSize     = NSSize(width: 300, height: 330)
+    // Bumped when the glass widget replaced the deck: the deck's saved frame
+    // would otherwise restore a 261x347 window around a 344x354 UI.
+    private static let autosave         = "ESPNewsGlass"
+    private static let previousAutosave = "ESPNewsDeck"
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         // The watchdog LaunchAgent (desktop/Makefile) can relaunch this app
@@ -206,7 +206,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // panel belongs.
         panel.setFrameAutosaveName(Self.autosave)
         if panel.frame.size == .zero || !panel.setFrameUsingName(Self.autosave) {
-            positionTopRight()
+            // First launch of the glass widget. If the deck had a saved frame,
+            // keep its top-left corner and take the new size, so the widget
+            // stays where it was left on the desktop.
+            if panel.setFrameUsingName(Self.previousAutosave) {
+                let old = panel.frame
+                let frame = NSRect(
+                    x: old.minX,
+                    y: old.maxY - Self.defaultSize.height,
+                    width: Self.defaultSize.width,
+                    height: Self.defaultSize.height
+                )
+                panel.setFrame(frame, display: true)
+                panel.saveFrame(usingName: Self.autosave)
+            } else {
+                positionTopRight()
+            }
         }
 
         // A desktop widget appearing must not steal focus from whatever you
