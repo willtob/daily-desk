@@ -10,9 +10,9 @@
 //      #9AD7FC  #76ACDE  #4D7DB3               the blue edges
 //      #E6EEF3                                 the near-white highlight
 //
-//  The shell is that coral end crushed nearly to black. A dark shell under
-//  light, saturated cards is what both reference designs do, and it is what
-//  lets a card read as a lit object rather than as a coloured rectangle.
+//  The shell is frosted glass, tinted with that coral end crushed nearly to
+//  black (see Glass below). An interest area's colour is the dot beside a
+//  story, and the tint of its badge in an open story.
 //
 //  These colours used to diverge on purpose from the retired ESP32 firmware's
 //  news_ui.cpp — the device painted a small badge on a dark navy card and
@@ -47,6 +47,29 @@ enum Theme {
     static let dim     = Color(hex: 0xB89486)
     static let white   = Color(hex: 0xFFF3E6)
     static let accent  = Color(hex: 0xF6AA4B)
+
+    // MARK: - Glass
+    //
+    // The shell is frosted glass over the wallpaper, like the stock Weather and
+    // Calendar widgets. `bg` is laid over the blur at this opacity. At 0.68,
+    // white text stays above 4.5:1 on the brightest part of the wallpaper.
+
+    static let glassTint: Double = 0.68
+
+    /// Text on the glass. One colour at three strengths.
+    static let text     = Color.white
+    static let textSoft = Color.white.opacity(0.82)
+    static let textDim  = Color.white.opacity(0.74)
+
+    /// Hairlines and the backs of round buttons on the glass.
+    static let glassRule   = Color.white.opacity(0.20)
+    static let glassButton = Color.white.opacity(0.14)
+
+    /// The news tab's type scale: caption, text, headline. Two weights only.
+    /// The headline and the active tab are semibold, everything else is regular.
+    static let captionSize:  CGFloat = 11
+    static let textSize:     CGFloat = 13
+    static let headlineSize: CGFloat = 19
 
     // MARK: - Ink
     //
@@ -109,7 +132,10 @@ enum Theme {
     /// that separates "widget" from "window" on this desktop, where the stock
     /// Calendar and Weather widgets sit at roughly this radius.
     static let cardRadius:  CGFloat = 18
-    static let shellRadius: CGFloat = 20
+    /// 22 is the radius of the stock Weather widget next to it on the desktop.
+    static let shellRadius: CGFloat = 22
+    /// The news tab's inset from the shell edge, the same as the stock widgets.
+    static let shellPad:    CGFloat = 16
 
     /// The learning timer traces the shell's own edge rather than drawing a
     /// ring inside it. 3 pt reads clearly at a glance without turning the

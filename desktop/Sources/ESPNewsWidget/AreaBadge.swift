@@ -219,7 +219,7 @@ private struct PullableAreaBadge: View {
         }
         .offset(x: shake)
         // Draw order among the badge's siblings in its row. Getting above the
-        // headline below it is the row's job, not this one — see CardFace.
+        // headline below it is the row's job, not this one — see DetailView.
         .zIndex(1)
         .contentShape(Capsule())
         .gesture(pullGesture)

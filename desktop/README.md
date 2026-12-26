@@ -1,8 +1,8 @@
 # The desktop widget
 
-The ESP32 reader, as a card deck that sits on the Mac desktop. Same digest,
-same backend, same scores — one story at a time, flip through with a button,
-open the one you want for the full summary and narration.
+The ESP32 reader, as a frosted-glass widget that sits on the Mac desktop. Same
+digest, same backend, same scores. One story in full, the next two as single
+lines, and the full summary and narration when you open one.
 
 This is a **front end, not a second pipeline.** It talks to the FastAPI app in
 `src/esp_news/api.py` over HTTP and knows nothing about RSS, scoring or
@@ -11,21 +11,19 @@ LangGraph. Everything in
 update applies here unchanged.
 
 ```
-┌──────────────────────────────┐
-│ NEWS                4h ago ↻ │
-│  ┌────────────────────────┐  │   the top card: badge = winning
-│  │ [INTERP]          0.56 │  │   interest area, number and bar =
-│  │                        │  │   score in the realistic band
-│  │ User awareness in      │  │
-│  │ frontier models        │  │
-│  │ A Translucent/Align…   │  │
-│  │ ──────────────────  ↗  │  │   click anywhere: open the story
-│  │ Alignment Forum        │  │
-│  └────────────────────────┘  │
-│   ╰──────────────────────╯   │   the rest of the digest, behind
-│    ╰────────────────────╯    │
-│  ‹         1 / 10         ›  │
-└──────────────────────────────┘
+┌────────────────────────────────────┐
+│ News  Learn                 4h ago │   click the age: refresh
+│                                    │
+│ ● Alignment Forum                  │   dot colour = interest area
+│ User awareness in frontier         │
+│ models                             │   click the story: open it
+│ A Translucent/Align… summary, up   │
+│ to three lines                     │
+│ ────────────────────────────────── │
+│ ● The next story, one line         │   click a row: jump to it
+│ ● The one after that               │
+│ ‹          ▬ • • • • • •         › │   one dot per story
+└────────────────────────────────────┘
 ```
 
 ## Running it
@@ -65,28 +63,30 @@ defaults write com.willtobin.esp-news-widget baseURL http://127.0.0.1:8010
 
 | Action | What happens |
 |---|---|
-| `›` / `‹` | next / previous story — flips the deck |
-| Click a card | opens the story |
-| `esc` | back to the deck |
-| `→` / `←` | flip the deck, or walk stories with one open |
-| `space` | open the top card |
-| LISTEN | streams `/audio/{i}.pcm` and plays it |
-| ↻, or `⌘R` | `POST /refresh` — re-runs the whole pipeline, ~30 s |
+| `›` / `‹` | next / previous story |
+| Click the lead story | opens the story |
+| Click an "up next" row | makes that story the lead |
+| `esc` | back to the news |
+| `→` / `←` | page the news, or walk stories with one open |
+| `space` | open the lead story |
+| Listen | streams `/audio/{i}.pcm` and plays it |
+| Pull the badge in an open story | down is a like, up is a dislike |
+| Click the age in the header, or `⌘R` | `POST /refresh` — re-runs the whole pipeline, ~30 s |
 | `⌘L` | re-read the digest without re-running anything |
 | Menu bar 📰 | show/hide, refresh, placement, open at login, quit |
 | Right-click header | refresh, reload, placement, open at login, quit |
 | `⌘D` | desktop ⇄ floating |
 | `⌘Q` | quit |
-| Two-finger swipe ⇠⇢ | next / previous story, on the deck or with one open |
-| `⌘1` / `⌘2`, or the header wordmark | NEWS ⇄ LEARN |
-| Drag anywhere | move the widget |
+| Two-finger swipe ⇠⇢ | next / previous story, on the news or with one open |
+| `⌘1` / `⌘2`, or the tab names in the header | News ⇄ Learn |
+| Drag the header | move the widget |
 
 A two-finger swipe is not a gesture in AppKit's sense — it is a stream of
 `scrollWheel` events with precise deltas and a phase, which SwiftUI on macOS 14
 cannot see. `TrackpadPager` reads them through a local event monitor, which
 also keeps it out of a fight with the article's `NSScrollView`: it takes only
 horizontal movement, and only when that beats the vertical by 1.6×, so reading
-a long story never pages the deck. One flick produces dozens of events plus a
+a long story never pages the news. One flick produces dozens of events plus a
 momentum tail, so it fires once and latches until the gesture ends — summing
 deltas naively pages ten stories per swipe. Direction is normalised against
 `isDirectionInvertedFromDevice`, so swipe-left is the next story whichever way
@@ -99,37 +99,34 @@ is not, the symptom is simply nothing happening, which looks identical to a
 threshold being wrong.
 
 The keys only reach a window that can take focus, which in desktop placement
-it never does — that is why the deck is driven by on-screen buttons and the
+it never does — that is why the news is driven by on-screen buttons and the
 keyboard is a convenience on top rather than the other way round.
 
-The ↻ button is the BOOT button. It matters that it re-runs the pipeline
+The age in the header is the BOOT button. It matters that it re-runs the pipeline
 rather than re-fetching `digest.json`: fetching RSS only happens when the
 pipeline runs, so a plain re-fetch would redraw the same stories and look like
 the button did nothing.
 
 ### Opening a story
 
-The card does not slide aside and the story does not arrive from an edge: the
-story *is* the card, opened out. It starts at the tapped card's exact rect, in
-its tint and at its corner radius, and grows to fill the panel; closing shrinks
-it back into the card it came from. The same transition as the ESP32 panel,
-which is where it was worked out — see `WORKING-NOTES.md` at the
-`firmware-final` tag.
+The story does not arrive from an edge. It starts at the lead story's exact
+rect and grows to fill the panel, fading in while the news under it fades out.
+Closing shrinks it back. It has no background of its own: it sits on the same
+glass as the news.
 
 Two nested frames do it, and the order is load-bearing. The inner one lays the
 story out at the **panel's** size, so the text is wrapped for where it is
 going; the outer one is the window that grows, anchored top-left, with the rest
 clipped away. Laying the story out at each intermediate size instead would
 re-wrap every line on every frame and the headline would visibly reflow the
-whole way open. On the panel this fell out of LVGL clipping children to their
-parent's rectangle; in SwiftUI it has to be asked for.
+whole way open.
 
 ### Being a widget rather than an app
 
 | Behaviour | Notes |
 |---|---|
 | Sits at the desktop layer | behind every window, pinned across Spaces, no shadow |
-| Fades when unused | drops to 55% when the pointer is elsewhere, full on hover. Desktop placement only — floating is an explicit "show me this now" |
+| Frosted glass | the wallpaper behind it is blurred and tinted, like the stock widgets. It does not fade when unused |
 | Snaps to screen edges | within 18 pt of an edge it takes a 20 pt margin, so it lines up with the stock widgets. Snaps to `visibleFrame`, so "top" is below the menu bar and "bottom" is above the Dock |
 | Opens at login | `SMAppService`, toggled from either menu |
 | No Dock icon | `.accessory` policy, so the menu bar item is the only chrome |
@@ -176,55 +173,34 @@ survives without special handling.
 Card excerpts are flattened back to plain prose: two clipped lines have no room
 to be anything else, and a list rendered into them reads as a broken sentence.
 
-## The deck
+## The news view
 
-The list this replaced needed 700 px of screen to be worth reading. A deck
-needs the height of one card, which is what got the widget down to 288×300 —
-small enough to leave on the desktop rather than something you close.
+The widget is the size of a large stock widget, 344×354, with the same corner
+radius as Weather. The news sits straight on the glass: one lead story with its
+source, headline and three lines of summary, then the next two headlines as
+single lines, then one dot per story. `NewsView.swift` is all of it.
 
-Pressing `›` softens the top card, swings it on its Y axis, and drops it
-behind the stack while the next one rises into its place.
+The view is indexed by a monotonic `position`, not by an index into `articles`.
+The story on show is `articles[position mod count]`, so paging cycles in both
+directions and a short digest repeats. Paging is a short cross-fade.
 
-That animation is the reason the deck is **not** indexed into `articles`. With
-a plain index, the card you just left stops existing the moment the index
-moves, and SwiftUI has nothing to animate *from* — you get a cut, not a flip.
-So the deck is indexed by a monotonic `position`, the article shown is
-`articles[position mod count]`, and view identity is the position rather than
-the article. Rendering the window `position-1 … position+3` then means a step
-changes only *properties* of views that already exist:
+The type is three sizes and two weights: 11 pt for the source and the age,
+13 pt for summaries and tab names, 19 pt semibold for the headline.
 
-```
-position 3 -> 4
-  p=3   slot  0 -> -1     softens, blurs, flips, drops behind
-  p=4   slot  1 ->  0     rises into place
-  p=7                3    appears at the back, fades in
-```
-
-Cycling in both directions falls out of this for free, and a short digest just
-repeats. `DeckView.swift` has the slot table.
-
-Two things that look like polish and are not:
-
-- **The drop has to beat the shrinkage.** A card scaled to 0.85 about its
-  centre pulls its own bottom edge up ~15 px, so a stack offset of less than
-  that hides behind the top card entirely and the deck looks like one card
-  with a heavy shadow.
-- **Peek cards are veiled in their own tint, not replaced by a blank view.**
-  Swapping the view changes its type, which SwiftUI cannot cross-fade, so the
-  rising card would pop from empty to full mid-flip. They are also not
-  blurred: all you ever see of them is a 15 px ledge, and blur turns three
-  ledges into one smear plus a glow where their shadows used to be.
+The glass is an `NSVisualEffectView` blending behind the window (`Glass.swift`),
+because SwiftUI materials only blur what is inside the same window. It is
+rounded with a mask image: a SwiftUI clip does not clip a behind-window blur.
 
 ## Colours
 
 Every colour comes out of the wallpaper, sampled by k-means over a screenshot
 rather than eyeballed — the amber ramp `#FEE182 #FDD271 #F6B759 #F6AA4B`, the
 coral end `#E48142 #D6683F #CA5636`, and the blue edges `#9AD7FC #76ACDE
-#4D7DB3`. Each interest area gets one of them as its card tint.
+#4D7DB3`. Each interest area gets one of them as the colour of its dot.
 
-The shell is that coral end crushed to ~9% brightness. A neutral charcoal is
-the obvious choice and is subtly wrong: against a screen full of orange it
-reads blue.
+The glass is tinted with that coral end crushed to ~9% brightness, at 68%
+opacity over the blur. A neutral charcoal is the obvious choice and is subtly
+wrong: against a screen full of orange it reads blue.
 
 Change the wallpaper and this stops matching. Re-sampling is a dozen lines of
 AppKit over `NSBitmapImageRep.colorAt` — the palette lives in one table in
@@ -363,7 +339,7 @@ Three things in here are load-bearing and easy to undo:
   grading failure returns to the editor with the text still in it. It is
   fifteen minutes of work and the one thing here the backend cannot re-issue.
 - **`RootView`'s key handlers are scoped to the news tab.** Unscoped, the space
-  bar flips a card instead of typing a space and the arrow keys page the deck
+  bar opens a story instead of typing a space and the arrow keys page the news
   instead of moving the caret, while you are mid-sentence in the editor.
   Returning `.ignored` is what lets the key reach the text view.
 
@@ -402,11 +378,10 @@ swift run ESPNewsWidget --snapshot /tmp/snap             # against live data
 swift run ESPNewsWidget --snapshot /tmp/snap --offline   # built-in fixture
 ```
 
-Writes `deck-0.png`, `deck-1.png`, `deck-2.png` and `detail.png` at the real
-panel size and 2x scale, on a slab of the wallpaper's mid-orange so the widget
-is judged against something like what it will sit on. Three deck positions
-rather than one, because the tints and the peek stack change under you as it
-advances and a single frame proves nothing about either.
+Writes `news-0.png` to `news-3.png` and `detail.png` at the real panel size
+and 2x scale, on a slab of the wallpaper's mid-orange so the widget is judged
+against something like what it will sit on. Four news positions rather than
+one, because the dot colours and the "up next" rows change as it advances.
 
 Plus `learn-*.png` for the six learning screens and `timer-sweep-*.png` for the
 border trace at four points in a run. Those screens are only reachable by
@@ -420,8 +395,9 @@ an empty rectangle. `LearnView` takes the same flag for the same reason twice
 over: `ImageRenderer` draws a `TextEditor` and a `ProgressView` as a yellow
 "not allowed" badge that fills the panel and hides the whole layout behind it.
 
-**What a snapshot cannot show is the flip**, which is most of the design. For
-that, run it.
+**What a snapshot cannot show is the blur.** `ImageRenderer` does not draw the
+AppKit view behind the shell, so the glass renders as its flat tint. For the
+real thing, run it.
 
 The live window is also capturable without any screen-recording prompt, which
 is worth knowing when a layout bug only appears once the thing is on screen:
@@ -439,12 +415,11 @@ tag has it. Three things it left behind, worth knowing before you change them:
 in `news_ui.cpp`, as was the score band. That sync obligation is gone; `Theme`
 is now the only reader. **Adding an interest area to `interests.yaml` still
 means adding it to `AreaStyle`** — an unknown area falls back to a neutral
-`NEWS` card rather than disappearing — but that is two places, not three.
+near-white dot rather than disappearing — but that is two places, not three.
 
-**The deck was shared as a design, not as code.** The panel rebuilt it in LVGL
-and two things never survived the trip: no 3D flip and no blur, because LVGL 8
-has neither. That constraint no longer applies to anything, so the deck here is
-free to use effects that were previously off the table for parity.
+**The card deck is gone from this side.** The panel and this widget once
+shared a deck of tinted cards. The widget now shows the news on frosted glass
+(see "The news view"), and only the interest-area colours carry over.
 
 **The ink opacities** are a few points lighter here than the panel ran them,
 because 16-bit colour quantised the blend over there and there was no bold
@@ -460,7 +435,7 @@ gets you narration at 1.5x speed that sounds like broken synthesis.
 
 A WidgetKit widget — the kind that lives in Notification Center and on the
 desktop — needs a widget extension target, which needs full Xcode, not just
-the Command Line Tools. It is also a static snapshot: no deck, no flip, no
+the Command Line Tools. It is also a static snapshot: no paging, no
 audio, a handful of headlines refreshed on a timer the system controls. That
 loses the summary and the narration, which are most of the reason the reader
 exists.

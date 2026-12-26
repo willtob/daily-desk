@@ -12,9 +12,10 @@
 //  Live data is used when the backend answers; otherwise it falls back to a
 //  fixture so the snapshot works on a plane.
 //
-//  What a still cannot show is the flip, which is most of the design. The
-//  deck is therefore rendered at three positions so the stack, the tints and
-//  the wrap are all checkable; the motion still needs the running app.
+//  A still cannot show the blur: ImageRenderer does not draw the AppKit view
+//  behind the shell, so the glass is rendered as its tint over a flat orange.
+//  The news is rendered at four positions so the dots, the area colours and
+//  the wrap are all checkable.
 //
 
 import AppKit
@@ -24,14 +25,13 @@ import SwiftUI
 enum Snapshot {
 
     /// The panel's default size. Snapshots are pinned to it rather than run
-    /// to natural height: the deck is height-driven, and letting it grow
-    /// would render a card no window will ever show.
+    /// to natural height, so they show what the window shows.
     /// `nonisolated` because `learnShell` takes it as a default argument, and a
     /// default argument is evaluated outside the actor it is a default for —
     /// the same reason LearnStore's `sessionDuration` is.
-    nonisolated static let size = CGSize(width: 288, height: 300)
+    nonisolated static let size = CGSize(width: 344, height: 354)
 
-    /// Renders the deck and a story into `directory`. False if writing failed.
+    /// Renders the news and a story into `directory`. False if writing failed.
     static func run(directory: String, offline: Bool, baseURL: URL) -> Bool {
         let dir = URL(fileURLWithPath: directory, isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
@@ -45,34 +45,32 @@ enum Snapshot {
         let client = NewsClient(baseURL: baseURL)
         var ok = true
 
-        // A live badge, not the inert one. The pull is the part of this UI most
-        // worth looking at without launching anything: set ESP_NEWS_SLIME to
-        // freeze every badge mid-pull and the blob renders into these files at
-        // whatever travel is being tuned. The seeded verdicts are so the marks
-        // that a pull leaves behind are on screen too.
+        // A live badge in the story views, not the inert one. The pull is the
+        // part of this UI most worth looking at without launching anything: set
+        // ESP_NEWS_SLIME to freeze every badge mid-pull and the blob renders
+        // into these files at whatever travel is being tuned. The seeded
+        // verdicts are so the marks that a pull leaves behind are on screen too.
         let feedback = FeedbackStore()
         feedback.seed(Dictionary(uniqueKeysWithValues: zip(
             articles.prefix(2).map(\.url), [FeedbackStore.Verdict.like, .dislike]
         )))
 
-        // Three positions: the tints and the peek stack change under you as
-        // the deck advances, and only the first card is checkable from one.
-        // Four rather than three since `world_politics` joined the fixture: its
-        // sand badge is the only one off the amber/coral ramps, so it is the
-        // one a later palette edit is most likely to break, and it sits fourth.
+        // Four positions: the area colours and the "up next" rows change as
+        // the news advances, and only the first story is checkable from one.
+        // `world_politics` sits fourth in the fixture. Its sand colour is the
+        // only one off the amber and coral ramps, so it is the one a later
+        // palette edit is most likely to break.
         for position in 0..<4 {
-            let view = shell(position: position, count: articles.count) {
-                DeckView(articles: articles, position: position,
-                         feedback: feedback, client: client, onOpen: { _ in })
-                    .padding(.horizontal, Theme.pad)
-                    .padding(.bottom, 2)
+            let view = shell {
+                NewsView(articles: articles, position: position,
+                         feedback: feedback, onOpen: { _ in }, onStep: { _ in })
             }
-            ok = write(view, to: dir.appendingPathComponent("deck-\(position).png")) && ok
+            ok = write(view, to: dir.appendingPathComponent("news-\(position).png")) && ok
         }
 
-        // Natural height, unlike the deck: a story is taller than the panel
-        // and scrolls in the app, so pinning it to 300 px would render a
-        // headline with its top row cropped off rather than a story.
+        // Natural height, unlike the news: a story is taller than the panel
+        // and scrolls in the app, so pinning it to the panel would render a
+        // story with its end cropped off.
         //
         // Two stories, not one. The first exercises bold and paragraphs; the
         // second exercises bullets, which are laid out as rows rather than as
@@ -236,26 +234,27 @@ enum Snapshot {
     private static func learnShell(_ store: LearnStore,
                                    size: CGSize = Snapshot.size) -> some View {
         VStack(spacing: 0) {
-            HStack(spacing: 5) {
+            HStack(spacing: 6) {
                 tabs(active: .learn)
                 Spacer()
                 if let streak = store.stats?.currentStreak, streak > 0 {
                     Text("\(streak) days")
-                        .font(.system(size: Theme.metaSize))
-                        .foregroundStyle(Theme.dim)
+                        .font(.system(size: Theme.captionSize))
+                        .foregroundStyle(Theme.textDim)
                 }
             }
-            .padding(.horizontal, Theme.pad)
-            .frame(height: Theme.headerH)
+            .frame(height: 20)
+            .padding(.horizontal, Theme.shellPad)
+            .padding(.top, 15)
 
             LearnView(store: store, scrolls: false)
         }
         .frame(width: size.width, height: size.height, alignment: .top)
-        .background(Theme.bg)
+        .background(Theme.bg.opacity(Theme.glassTint))
         .clipShape(RoundedRectangle(cornerRadius: Theme.shellRadius, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: Theme.shellRadius, style: .continuous)
-                .stroke(Color.white.opacity(0.07), lineWidth: 1)
+                .strokeBorder(Color.white.opacity(0.18), lineWidth: 0.5)
         )
         .overlay {
             if store.phase == .timer {
@@ -266,13 +265,10 @@ enum Snapshot {
         .background(Color(hex: 0xE48142))
     }
 
-    /// The widget's own chrome around a deck: header, then content, then the
-    /// nav bar. Duplicated from RootView rather than driven through it
-    /// because RootView owns a polling store and a panel controller, neither
-    /// of which should be spun up to draw a picture.
+    /// The widget's own header above the news. Duplicated from RootView rather
+    /// than driven through it because RootView owns a polling store and a panel
+    /// controller, neither of which should be spun up to draw a picture.
     private static func shell<Content: View>(
-        position: Int,
-        count: Int,
         @ViewBuilder _ content: () -> Content
     ) -> some View {
         shellRaw {
@@ -281,28 +277,14 @@ enum Snapshot {
                     tabs(active: .news)
                     Spacer()
                     Text("2h ago")
-                        .font(.system(size: Theme.metaSize))
-                        .foregroundStyle(Theme.dim)
-                    Image(systemName: "arrow.clockwise")
-                        .font(.system(size: 10, weight: .bold))
-                        .foregroundStyle(Theme.dim)
+                        .font(.system(size: Theme.captionSize))
+                        .foregroundStyle(Theme.textDim)
                 }
-                .padding(.horizontal, Theme.pad)
-                .frame(height: Theme.headerH)
+                .frame(height: 20)
+                .padding(.horizontal, Theme.shellPad)
+                .padding(.top, 15)
 
                 content()
-
-                HStack(spacing: 8) {
-                    nav("chevron.left", filled: false)
-                    Spacer()
-                    Text("\(position % max(count, 1) + 1) / \(count)")
-                        .font(.system(size: Theme.metaSize, weight: .medium, design: .monospaced))
-                        .foregroundStyle(Theme.dim)
-                    Spacer()
-                    nav("chevron.right", filled: true)
-                }
-                .padding(.horizontal, Theme.pad)
-                .frame(height: Theme.navH)
             }
         }
     }
@@ -310,27 +292,14 @@ enum Snapshot {
     /// RootView's header switcher. Both shells draw it so a snapshot cannot
     /// quietly show chrome the app no longer has.
     private static func tabs(active: Tab) -> some View {
-        HStack(spacing: 5) {
+        HStack(spacing: 12) {
             ForEach(Tab.allCases, id: \.self) { item in
                 Text(item.title)
-                    .font(.system(size: Theme.metaSize + 1, weight: .black))
-                    .tracking(2)
-                    .foregroundStyle(item == active ? Theme.accent : Theme.dim.opacity(0.55))
-                if item != Tab.allCases.last {
-                    Text("·")
-                        .font(.system(size: Theme.metaSize + 1, weight: .black))
-                        .foregroundStyle(Theme.dim.opacity(0.35))
-                }
+                    .font(.system(size: Theme.textSize,
+                                  weight: item == active ? .semibold : .regular))
+                    .foregroundStyle(item == active ? Theme.text : Theme.textDim)
             }
         }
-    }
-
-    private static func nav(_ icon: String, filled: Bool) -> some View {
-        Image(systemName: icon)
-            .font(.system(size: 10, weight: .heavy))
-            .foregroundStyle(filled ? Theme.bg : Theme.dim)
-            .frame(width: 24, height: 24)
-            .background(Circle().fill(filled ? Theme.accent : Theme.surface))
     }
 
     /// Panel-sized, rounded, on the wallpaper's mid-orange so the snapshot
@@ -342,7 +311,7 @@ enum Snapshot {
     ) -> some View {
         content()
             .frame(width: size.width, height: fixedHeight ? size.height : nil, alignment: .top)
-            .background(Theme.bg)
+            .background(Theme.bg.opacity(Theme.glassTint))
             .clipShape(RoundedRectangle(cornerRadius: Theme.shellRadius, style: .continuous))
             .padding(16)
             .background(Color(hex: 0xE48142))

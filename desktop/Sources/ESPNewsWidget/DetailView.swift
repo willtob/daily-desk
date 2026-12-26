@@ -1,11 +1,9 @@
 //
-//  DetailView.swift — one story, opened out of its card.
+//  DetailView.swift — one story, opened out of the lead story.
 //
-//  Same colour as the card it came from, edge to edge. That is the whole
-//  continuity trick: the card grows into the story rather than being replaced
-//  by a screen, so on a panel this small you never lose track of where you
-//  were. The reference design does the same thing — tap a yellow card, get a
-//  yellow story.
+//  It has no background of its own. It sits on the same glass as the news it
+//  grew out of, in the same white type, so opening a story does not change
+//  what the widget looks like on the desktop.
 //
 
 import AppKit
@@ -34,8 +32,6 @@ struct DetailView: View {
     /// See Scrollable — snapshot mode only.
     var scrollable = true
 
-    private var style: AreaStyle { AreaStyle.forArticle(article) }
-
     private var isThisPlaying: Bool { audio.playingIndex == index }
 
     var body: some View {
@@ -46,10 +42,10 @@ struct DetailView: View {
             HStack(spacing: 8) {
                 Button(action: onBack) {
                     Image(systemName: "chevron.left")
-                        .font(.system(size: 10, weight: .heavy))
-                        .foregroundStyle(style.tint)
-                        .frame(width: 22, height: 22)
-                        .background(Circle().fill(Theme.ink))
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundStyle(Theme.text)
+                        .frame(width: 24, height: 24)
+                        .background(Circle().fill(Theme.glassButton))
                 }
                 .buttonStyle(.plain)
 
@@ -74,23 +70,20 @@ struct DetailView: View {
                     Spacer(minLength: 4)
                 }
 
-                // Same badge and the same pull as the deck. An open story is
-                // where a verdict is most likely to be formed — it is the only
-                // view where the summary has been read — so leaving the gesture
-                // behind on the card would put it in the wrong place.
+                // The badge you pull to rate a story. This is the only place
+                // it lives: an open story is where a verdict is formed, because
+                // it is the only view where the summary has been read.
                 AreaBadge(article: article, feedback: feedback, client: client)
 
                 Text(String(format: "%.2f", article.score))
-                    .font(.system(size: 12, weight: .bold, design: .monospaced))
-                    .foregroundStyle(Theme.ink)
+                    .font(.system(size: Theme.captionSize).monospacedDigit())
+                    .foregroundStyle(Theme.textDim)
             }
-            .padding(.horizontal, Theme.cardPad)
+            .padding(.horizontal, Theme.shellPad)
             // Headroom, not styling. An upward pull anchors on the top edge of
             // the badge and reaches `SlimePull.headroom` above it; this row sat
             // twelve points from the top of the panel, which clips a dislike in
-            // half exactly as it commits. The deck has forty-six points of room
-            // above its badge and needs no help — this is the one view where a
-            // badge would otherwise be jammed against the edge of the window.
+            // half exactly as it commits.
             .padding(.top, SlimePull.headroom)
             .padding(.bottom, 8)
             // As on the card: the blob is drawn over the story, not under it.
@@ -100,33 +93,33 @@ struct DetailView: View {
                 VStack(alignment: .leading, spacing: 8) {
 
                     Text(article.title)
-                        .font(.system(size: Theme.displaySize, weight: .bold))
-                        .foregroundStyle(Theme.ink)
-                        .lineSpacing(Theme.titleLeading)
+                        .font(.system(size: Theme.headlineSize, weight: .semibold))
+                        .tracking(-0.3)
+                        .foregroundStyle(Theme.text)
                         .fixedSize(horizontal: false, vertical: true)
 
                     Text(article.source)
-                        .font(.system(size: Theme.metaSize))
-                        .tracking(Theme.metaTracking)
-                        .foregroundStyle(Theme.inkSoft(Theme.source))
+                        .font(.system(size: Theme.captionSize))
+                        .foregroundStyle(Theme.textDim)
 
                     Rectangle()
-                        .fill(Theme.ink.opacity(Theme.hairline))
-                        .frame(height: 1)
+                        .fill(Theme.glassRule)
+                        .frame(height: 0.5)
                         .padding(.vertical, 2)
 
                     // The empty case is real: a fetch failure leaves the RSS
                     // summary, and some feeds ship nothing worth showing.
                     if article.summary.isEmpty {
                         Text("(no summary in the feed)")
-                            .font(.system(size: Theme.bodySize))
-                            .foregroundStyle(Theme.inkSoft(Theme.source))
+                            .font(.system(size: Theme.textSize))
+                            .foregroundStyle(Theme.textDim)
                     } else {
                         // Blocks rather than one Text: the summary may carry
                         // bullets, and a marker has to sit outside the text
                         // column for wrapped lines to indent correctly.
                         SummaryBody(text: article.summary,
-                                    color: Theme.ink.opacity(Theme.bodyInk))
+                                    size: Theme.textSize,
+                                    color: Theme.textSoft)
                     }
 
                     // A Button rather than a Link: Link has no useful
@@ -137,21 +130,20 @@ struct DetailView: View {
                             NSWorkspace.shared.open(url)
                         } label: {
                             HStack(spacing: 4) {
-                                Text("READ THE ARTICLE")
-                                    .tracking(Theme.metaTracking)
+                                Text("Read the article")
                                 Image(systemName: "arrow.up.right")
                             }
-                            .font(.system(size: Theme.metaSize, weight: .bold))
-                            .foregroundStyle(Theme.ink)
+                            .font(.system(size: Theme.captionSize, weight: .semibold))
+                            .foregroundStyle(Theme.text)
                             .padding(.horizontal, 10)
                             .padding(.vertical, 6)
-                            .background(Capsule().stroke(Theme.ink.opacity(0.45), lineWidth: 1))
+                            .background(Capsule().stroke(Color.white.opacity(0.45), lineWidth: 1))
                         }
                         .buttonStyle(.plain)
                         .padding(.top, 2)
                     }
                 }
-                .padding(.horizontal, Theme.cardPad)
+                .padding(.horizontal, Theme.shellPad)
                 .padding(.bottom, Theme.pad)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -163,7 +155,6 @@ struct DetailView: View {
 
             listenButton
         }
-        .background(style.tint)
     }
 
     private var listenButton: some View {
@@ -172,15 +163,13 @@ struct DetailView: View {
         } label: {
             HStack(spacing: 6) {
                 Image(systemName: buttonIcon)
-                Text(buttonLabel).tracking(Theme.metaTracking)
+                Text(buttonLabel)
             }
-            .font(.system(size: Theme.metaSize, weight: .bold))
-            .foregroundStyle(style.tint)
+            .font(.system(size: Theme.captionSize, weight: .semibold))
+            .foregroundStyle(audio.failed && !isThisPlaying ? Theme.textDim : Theme.text)
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 10)
-            .background(audio.failed && !isThisPlaying
-                        ? Theme.ink.opacity(0.72)
-                        : Theme.ink)
+            .padding(.vertical, 11)
+            .background(Theme.glassButton)
         }
         .buttonStyle(.plain)
     }
@@ -193,9 +182,9 @@ struct DetailView: View {
     }
 
     private var buttonLabel: String {
-        if audio.isLoading            { return "SYNTHESIZING…" }
-        if isThisPlaying              { return "STOP" }
-        if audio.failed               { return "AUDIO FAILED" }
-        return "LISTEN"
+        if audio.isLoading            { return "Synthesizing…" }
+        if isThisPlaying              { return "Stop" }
+        if audio.failed               { return "Audio failed" }
+        return "Listen"
     }
 }
