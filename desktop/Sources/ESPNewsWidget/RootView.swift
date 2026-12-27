@@ -46,6 +46,14 @@ struct RootView: View {
     @State private var cardRect: CGRect = .zero
     /// Whether the open story has finished growing to fill the panel.
     @State private var expanded = false
+    /// Whether the pointer is over the widget.
+    @State private var hovering = false
+
+    /// The widget is in use: the pointer is on it, a story is open, or it
+    /// floats above other windows. The glass is darker while this is true.
+    private var active: Bool {
+        hovering || openIndex != nil || controller.placement != .desktop
+    }
 
     /// The coordinate space the lead story's frame is reported in. Named and
     /// not `.local`, because NewsView measures it and this view reads it.
@@ -64,8 +72,10 @@ struct RootView: View {
         GeometryReader { geo in
             ZStack {
                 // The glass: the wallpaper blurred, then tinted so text reads.
+                // The tint darkens while the widget is in use.
                 GlassBackground()
-                Theme.bg.opacity(Theme.glassTint)
+                Theme.bg.opacity(active ? Theme.glassTintActive : Theme.glassTint)
+                    .animation(.easeOut(duration: 0.25), value: active)
 
                 VStack(spacing: 0) {
                     header
@@ -86,6 +96,7 @@ struct RootView: View {
             .coordinateSpace(name: Self.space)
             .onPreferenceChange(CardFrameKey.self) { cardRect = $0 }
         }
+        .onHover { hovering = $0 }
         // The window itself is transparent; this is the widget's real edge.
         .clipShape(RoundedRectangle(cornerRadius: Theme.shellRadius, style: .continuous))
         .overlay(

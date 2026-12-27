@@ -56,6 +56,10 @@ enum Theme {
 
     static let glassTint: Double = 0.68
 
+    /// The tint while the pointer is over the widget, or a story is open.
+    /// The panel darkens, so it reads as the thing in use.
+    static let glassTintActive: Double = 0.88
+
     /// Text on the glass. One colour at three strengths.
     static let text     = Color.white
     static let textSoft = Color.white.opacity(0.82)
