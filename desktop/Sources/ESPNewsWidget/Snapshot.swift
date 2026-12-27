@@ -55,8 +55,8 @@ enum Snapshot {
             articles.prefix(2).map(\.url), [FeedbackStore.Verdict.like, .dislike]
         )))
 
-        // Four positions: the area colours and the "up next" rows change as
-        // the news advances, and only the first story is checkable from one.
+        // Four positions: the area colour and the page dots change as the
+        // news advances, and only the first story is checkable from one.
         // `world_politics` sits fourth in the fixture. Its sand colour is the
         // only one off the amber and coral ramps, so it is the one a later
         // palette edit is most likely to break.

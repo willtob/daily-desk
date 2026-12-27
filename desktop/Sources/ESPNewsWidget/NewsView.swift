@@ -1,9 +1,9 @@
 //
-//  NewsView.swift — the digest on the glass: one lead story, the next two, dots.
+//  NewsView.swift — the digest on the glass: one story, then the page dots.
 //
 //  This replaced the deck of tinted cards. The widget now reads like the stock
-//  ones beside it: text straight on the shell, one story in full, and the two
-//  after it as single lines. The interest area is a coloured dot, not a badge.
+//  ones beside it: text straight on the shell, one story at a time. The
+//  interest area is a coloured dot, not a badge.
 //
 //  ── Position ──────────────────────────────────────────────────────────────
 //
@@ -55,21 +55,11 @@ struct NewsView: View {
                 .id(current)
                 .transition(.opacity)
             }
+            // The story gets the height first, so the summary runs as long as
+            // the panel allows before the spacer takes what is left.
+            .layoutPriority(1)
 
             Spacer(minLength: 8)
-
-            if !upNextSteps.isEmpty {
-                Rectangle()
-                    .fill(Theme.glassRule)
-                    .frame(height: 0.5)
-                    .padding(.bottom, 5)
-
-                ForEach(upNextSteps, id: \.self) { step in
-                    UpNextRow(article: articles[wrap(position + step)]) {
-                        onStep(step)
-                    }
-                }
-            }
 
             nav
         }
@@ -125,14 +115,6 @@ struct NewsView: View {
     /// The article on show.
     private var current: Int { wrap(position) }
 
-    /// How far ahead the "up next" rows look. A digest of one or two stories
-    /// has fewer rows, so no story appears twice on the widget.
-    private var upNextSteps: [Int] {
-        if articles.count >= 3 { return [1, 2] }
-        if articles.count == 2 { return [1] }
-        return []
-    }
-
     /// Positive modulo. `%` in Swift keeps the sign of the dividend, so a plain
     /// `p % n` runs off the front of the array when you page back past story one.
     private func wrap(_ p: Int) -> Int {
@@ -162,6 +144,9 @@ struct LeadStory: View {
     let article: Article
     var verdict: FeedbackStore.Verdict?
     let onOpen: () -> Void
+
+    /// The most lines of summary the story shows.
+    private static let summaryLines = 8
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -195,15 +180,15 @@ struct LeadStory: View {
                 .padding(.top, 9)
 
             if !article.summary.isEmpty {
-                // Plain text on purpose. Three clipped lines of a longer summary
-                // have no room for a bullet or a bold fragment.
+                // Plain text on purpose. A few clipped lines of a longer summary
+                // have no room for a bullet or a bold fragment. No fixed height:
+                // on a short panel the summary gives up lines, not the headline.
                 Text(Paragraphs.plain(article.summary))
                     .font(.system(size: Theme.textSize))
                     .foregroundStyle(Theme.textSoft)
                     .lineSpacing(2)
                     .multilineTextAlignment(.leading)
-                    .lineLimit(3)
-                    .fixedSize(horizontal: false, vertical: true)
+                    .lineLimit(Self.summaryLines)
                     .padding(.top, 7)
             }
         }
@@ -211,33 +196,5 @@ struct LeadStory: View {
         // The whole block opens the story, including the gaps between lines.
         .contentShape(Rectangle())
         .onTapGesture(perform: onOpen)
-    }
-}
-
-// MARK: - Up next
-
-struct UpNextRow: View {
-
-    let article: Article
-    let onPick: () -> Void
-
-    var body: some View {
-        Button(action: onPick) {
-            HStack(spacing: 8) {
-                Circle()
-                    .fill(AreaStyle.forArticle(article).tint)
-                    .frame(width: 7, height: 7)
-
-                Text(article.title)
-                    .font(.system(size: Theme.textSize))
-                    .foregroundStyle(Theme.textSoft)
-                    .lineLimit(1)
-
-                Spacer(minLength: 0)
-            }
-            .frame(height: 29)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
     }
 }

@@ -1,8 +1,8 @@
 # The desktop widget
 
 The ESP32 reader, as a frosted-glass widget that sits on the Mac desktop. Same
-digest, same backend, same scores. One story in full, the next two as single
-lines, and the full summary and narration when you open one.
+digest, same backend, same scores. One story at a time, and the full summary
+and narration when you open one.
 
 This is a **front end, not a second pipeline.** It talks to the FastAPI app in
 `src/esp_news/api.py` over HTTP and knows nothing about RSS, scoring or
@@ -65,7 +65,6 @@ defaults write com.willtobin.esp-news-widget baseURL http://127.0.0.1:8010
 |---|---|
 | `›` / `‹` | next / previous story |
 | Click the lead story | opens the story |
-| Click an "up next" row | makes that story the lead |
 | `esc` | back to the news |
 | `→` / `←` | page the news, or walk stories with one open |
 | `space` | open the lead story |
@@ -126,7 +125,7 @@ whole way open.
 | Behaviour | Notes |
 |---|---|
 | Sits at the desktop layer | behind every window, pinned across Spaces, no shadow |
-| Frosted glass | the wallpaper behind it is blurred and tinted, like the stock widgets. It does not fade when unused |
+| Frosted glass | the wallpaper behind it is blurred and tinted, like the stock widgets. The tint darkens while the pointer is over the widget or a story is open |
 | Snaps to screen edges | within 18 pt of an edge it takes a 20 pt margin, so it lines up with the stock widgets. Snaps to `visibleFrame`, so "top" is below the menu bar and "bottom" is above the Dock |
 | Opens at login | `SMAppService`, toggled from either menu |
 | No Dock icon | `.accessory` policy, so the menu bar item is the only chrome |
@@ -177,8 +176,7 @@ to be anything else, and a list rendered into them reads as a broken sentence.
 
 The widget is the size of a large stock widget, 344×354, with the same corner
 radius as Weather. The news sits straight on the glass: one lead story with its
-source, headline and three lines of summary, then the next two headlines as
-single lines, then one dot per story. `NewsView.swift` is all of it.
+source, headline and up to eight lines of summary, then one dot per story. `NewsView.swift` is all of it.
 
 The view is indexed by a monotonic `position`, not by an index into `articles`.
 The story on show is `articles[position mod count]`, so paging cycles in both
@@ -381,7 +379,7 @@ swift run ESPNewsWidget --snapshot /tmp/snap --offline   # built-in fixture
 Writes `news-0.png` to `news-3.png` and `detail.png` at the real panel size
 and 2x scale, on a slab of the wallpaper's mid-orange so the widget is judged
 against something like what it will sit on. Four news positions rather than
-one, because the dot colours and the "up next" rows change as it advances.
+one, because the dot colour and the page dots change as it advances.
 
 Plus `learn-*.png` for the six learning screens and `timer-sweep-*.png` for the
 border trace at four points in a run. Those screens are only reachable by
